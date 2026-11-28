@@ -95,9 +95,41 @@ const updateEvent = async (req: Request, res: Response) => {
   }
 };
 
+//delete event
+const deleteEvent = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const organizerId = req.user!.id;
+
+    await eventService.deleteEvent(id, organizerId);
+
+    res.status(200).json({
+      success: true,
+      message: "Event deleted successfully",
+      data: null,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Event deletion failed";
+
+    const statusCode =
+      message === "Event not found"
+        ? 404
+        : message === "You are not authorized to delete this event"
+          ? 403
+          : 400;
+
+    res.status(statusCode).json({
+      success: false,
+      message,
+    });
+  }
+};
+
 export const eventController = {
     createEvent,
     getAllEvents,
     getSingleEvent,
     updateEvent,
+    deleteEvent,
 };

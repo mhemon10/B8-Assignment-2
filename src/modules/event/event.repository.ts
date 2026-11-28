@@ -195,11 +195,53 @@ const updateEvent = async (id: number, payload: UpdateEventPayload) => {
   }
 };
 
+const deleteEvent = async (id: number) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const eventResult = await client.query(
+      `SELECT * FROM events WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+
+    const event = eventResult.rows[0];
+
+    if (!event) {
+      throw new Error("Event not found");
+    }
+
+    const bookingResult = await client.query(
+      `SELECT id FROM bookings
+       WHERE event_id = $1 AND status = 'confirmed'
+       LIMIT 1`,
+      [id],
+    );
+
+    if (bookingResult.rows.length > 0) {
+      throw new Error("Cannot delete event with confirmed bookings");
+    }
+
+    await client.query(`DELETE FROM events WHERE id = $1`, [id]);
+
+    await client.query("COMMIT");
+
+    return event;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 
 export const eventRepository = {
   createEvent,
   getAllEvents,
     getSingleEvent,
     updateEvent,
+    deleteEvent,
   
 };

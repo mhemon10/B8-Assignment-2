@@ -115,10 +115,29 @@ const updateEvent = async (
   return eventRepository.updateEvent(id, payload);
 };
 
+const deleteEvent = async (id: number, organizerId: number) => {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error("Invalid event ID");
+  }
+
+  const event = await eventRepository.getSingleEvent(id);
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  if (event.organizer_id !== organizerId) {
+    throw new Error("You are not authorized to delete this event");
+  }
+
+  return eventRepository.deleteEvent(id);
+};
+
 
 export const eventService = {
   createEvent,
   getAllEvents,
     getSingleEvent,
-  updateEvent,
+    updateEvent,
+  deleteEvent,
 };
