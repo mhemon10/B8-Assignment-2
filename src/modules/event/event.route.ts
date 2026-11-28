@@ -14,4 +14,11 @@ router.post(
 router.get("/", eventController.getAllEvents);
 router.get("/:id", eventController.getSingleEvent);
 
+router.patch(
+  "/:id",
+  authenticate,
+  authorizeRole("organizer"),
+  eventController.updateEvent,
+);
+
 export default router;

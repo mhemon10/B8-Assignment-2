@@ -1,4 +1,5 @@
 import pool from "@/config/db.js";
+import type { PoolClient } from "pg";
 
 interface CreateEventPayload {
   title: string;
@@ -105,8 +106,100 @@ const getSingleEvent = async (id: number) => {
 };
 
 
+//update events
+interface UpdateEventPayload {
+  title?: string;
+  description?: string;
+  category?: string;
+  date?: string;
+  location?: string;
+  total_seats?: number;
+  price?: number;
+};
+
+const updateEvent = async (id: number, payload: UpdateEventPayload) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const eventResult = await client.query(
+      `SELECT * FROM events WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+
+    const event = eventResult.rows[0];
+
+    if (!event) {
+      throw new Error("Event not found");
+    }
+
+    let availableSeats = event.available_seats;
+
+    if (payload.total_seats !== undefined) {
+      const bookingResult = await client.query(
+        `SELECT COALESCE(SUM(tickets_booked), 0) AS sold
+         FROM bookings
+         WHERE event_id = $1 AND status = 'confirmed'`,
+        [id],
+      );
+
+      const soldSeats = Number(bookingResult.rows[0].sold);
+
+      if (payload.total_seats < soldSeats) {
+        throw new Error("Total seats cannot be less than booked seats");
+      }
+
+      availableSeats = payload.total_seats - soldSeats;
+    }
+
+    const updatedEvent = {
+      ...event,
+      ...payload,
+      available_seats: availableSeats,
+    };
+
+    const result = await client.query(
+      `UPDATE events SET
+        title = $1,
+        description = $2,
+        category = $3,
+        date = $4,
+        location = $5,
+        total_seats = $6,
+        available_seats = $7,
+        price = $8,
+        updated_at = NOW()
+       WHERE id = $9
+       RETURNING *`,
+      [
+        updatedEvent.title,
+        updatedEvent.description,
+        updatedEvent.category,
+        updatedEvent.date,
+        updatedEvent.location,
+        updatedEvent.total_seats,
+        updatedEvent.available_seats,
+        updatedEvent.price,
+        id,
+      ],
+    );
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+
 export const eventRepository = {
   createEvent,
   getAllEvents,
-  getSingleEvent,
+    getSingleEvent,
+    updateEvent,
+  
 };

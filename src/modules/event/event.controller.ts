@@ -65,8 +65,39 @@ const getSingleEvent = async (req: Request, res: Response) => {
   }
 };
 
+const updateEvent = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const organizerId = req.user!.id;
+
+    const event = await eventService.updateEvent(id, organizerId, req.body);
+
+    res.status(200).json({
+      success: true,
+      message: "Event updated successfully",
+      data: event,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Event update failed";
+
+    const statusCode =
+      message === "Event not found"
+        ? 404
+        : message === "You are not authorized to update this event"
+          ? 403
+          : 400;
+
+    res.status(statusCode).json({
+      success: false,
+      message,
+    });
+  }
+};
+
 export const eventController = {
     createEvent,
     getAllEvents,
     getSingleEvent,
+    updateEvent,
 };

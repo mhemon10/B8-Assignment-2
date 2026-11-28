@@ -66,9 +66,59 @@ const getSingleEvent = async (id: number) => {
   return event;
 };
 
+interface UpdateEventPayload {
+  title?: string;
+  description?: string;
+  category?: string;
+  date?: string;
+  location?: string;
+  total_seats?: number;
+  price?: number;
+}
+
+// service layer
+const updateEvent = async (
+  id: number,
+  organizerId: number,
+  payload: UpdateEventPayload,
+) => {
+  if (Object.keys(payload).length === 0) {
+    throw new Error("No fields provided for update");
+  }
+
+  const event = await eventRepository.getSingleEvent(id);
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  if (event.organizer_id !== organizerId) {
+    throw new Error("You are not authorized to update this event");
+  }
+
+  if (payload.total_seats !== undefined && payload.total_seats <= 0) {
+    throw new Error("Total seats must be greater than zero");
+  }
+
+  if (payload.price !== undefined && payload.price < 0) {
+    throw new Error("Price cannot be negative");
+  }
+
+  if (payload.date !== undefined) {
+    const eventDate = new Date(payload.date);
+
+    if (Number.isNaN(eventDate.getTime())) {
+      throw new Error("Invalid event date");
+    }
+  }
+
+  return eventRepository.updateEvent(id, payload);
+};
+
 
 export const eventService = {
   createEvent,
   getAllEvents,
-  getSingleEvent,
+    getSingleEvent,
+  updateEvent,
 };
