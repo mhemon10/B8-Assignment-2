@@ -83,8 +83,30 @@ const getAllEvents = async (search?: string) => {
   return result.rows;
 };
 
+//single event function
+const getSingleEvent = async (id: number) => {
+  const result = await pool.query(
+    `
+    SELECT
+      e.*,
+      json_build_object(
+        'id', u.id,
+        'name', u.name,
+        'email', u.email
+      ) AS organizer
+    FROM events e
+    JOIN users u ON e.organizer_id = u.id
+    WHERE e.id = $1
+    `,
+    [id],
+  );
+
+  return result.rows[0];
+};
+
 
 export const eventRepository = {
   createEvent,
   getAllEvents,
+  getSingleEvent,
 };

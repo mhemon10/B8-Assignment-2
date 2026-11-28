@@ -40,7 +40,33 @@ const getAllEvents = async (req: Request, res: Response) => {
   }
 };
 
+
+const getSingleEvent = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+
+    const event = await eventService.getSingleEvent(id);
+
+    res.status(200).json({
+      success: true,
+      message: "Event retrieved successfully",
+      data: event,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to retrieve event";
+
+    const statusCode = message === "Event not found" ? 404 : 400;
+
+    res.status(statusCode).json({
+      success: false,
+      message,
+    });
+  }
+};
+
 export const eventController = {
     createEvent,
     getAllEvents,
+    getSingleEvent,
 };

@@ -44,15 +44,31 @@ const createEvent = async (
   return event;
 };
 
-
+//search all event
 const getAllEvents = async (search?: string) => {
   const events = await eventRepository.getAllEvents(search);
 
   return events;
 };
 
+//single event search
+const getSingleEvent = async (id: number) => {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error("Invalid event ID");
+  }
+
+  const event = await eventRepository.getSingleEvent(id);
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  return event;
+};
+
 
 export const eventService = {
   createEvent,
   getAllEvents,
+  getSingleEvent,
 };
