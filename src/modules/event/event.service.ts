@@ -44,6 +44,15 @@ const createEvent = async (
   return event;
 };
 
+
+const getAllEvents = async (search?: string) => {
+  const events = await eventRepository.getAllEvents(search);
+
+  return events;
+};
+
+
 export const eventService = {
   createEvent,
+  getAllEvents,
 };

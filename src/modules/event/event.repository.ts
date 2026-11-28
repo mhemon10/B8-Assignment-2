@@ -10,7 +10,7 @@ interface CreateEventPayload {
   price: number;
   organizer_id: number;
 }
-
+//even create 
 const createEvent = async (payload: CreateEventPayload) => {
   const {
     title,
@@ -52,6 +52,39 @@ const createEvent = async (payload: CreateEventPayload) => {
   return result.rows[0];
 };
 
+// get all event function
+const getAllEvents = async (search?: string) => {
+  let query = `
+    SELECT
+      e.*,
+      json_build_object(
+        'id', u.id,
+        'name', u.name,
+        'email', u.email
+      ) AS organizer
+    FROM events e
+    JOIN users u ON e.organizer_id = u.id
+  `;
+
+  const values: string[] = [];
+
+  if (search) {
+    query += `
+      WHERE e.title ILIKE $1
+      OR e.description ILIKE $1
+    `;
+    values.push(`%${search}%`);
+  }
+
+  query += ` ORDER BY e.created_at DESC`;
+
+  const result = await pool.query(query, values);
+
+  return result.rows;
+};
+
+
 export const eventRepository = {
   createEvent,
+  getAllEvents,
 };
