@@ -102,7 +102,68 @@ const getMyBookings = async (attendeeId: number) => {
   return result.rows;
 };
 
+//cancle booking
+const cancelBooking = async (id: number, attendeeId: number) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const bookingResult = await client.query(
+      `SELECT b.*, e.date
+       FROM bookings b
+       JOIN events e ON e.id = b.event_id
+       WHERE b.id = $1
+       FOR UPDATE OF b, e`,
+      [id],
+    );
+
+    const booking = bookingResult.rows[0];
+
+    if (!booking) {
+      throw new Error("Booking not found");
+    }
+
+    if (booking.attendee_id !== attendeeId) {
+      throw new Error("You are not authorized to cancel this booking");
+    }
+
+    if (booking.status === "cancelled") {
+      throw new Error("Booking already cancelled");
+    }
+
+    if (new Date(booking.date) <= new Date()) {
+      throw new Error("Cannot cancel booking for a past event");
+    }
+
+    await client.query(
+      `UPDATE bookings
+       SET status = 'cancelled', updated_at = NOW()
+       WHERE id = $1`,
+      [id],
+    );
+
+    await client.query(
+      `UPDATE events
+       SET available_seats = available_seats + $1,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [booking.tickets_booked, booking.event_id],
+    );
+
+    await client.query("COMMIT");
+
+    return { ...booking, status: "cancelled" };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 export const bookingRepository = {
     createBooking,
     getMyBookings,
+    cancelBooking,
 };

@@ -49,7 +49,40 @@ const getMyBookings = async (req: Request, res: Response) => {
   }
 };
 
+const cancelBooking = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const attendeeId = req.user!.id;
+
+    const booking = await bookingService.cancelBooking(id, attendeeId);
+
+    res.status(200).json({
+      success: true,
+      message: "Booking cancelled successfully",
+      data: booking,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Booking cancellation failed";
+
+    const statusCode =
+      message === "Booking not found"
+        ? 404
+        : message === "You are not authorized to cancel this booking"
+          ? 403
+          : message === "Booking already cancelled"
+            ? 409
+            : 400;
+
+    res.status(statusCode).json({
+      success: false,
+      message,
+    });
+  }
+};
+
 export const bookingController = {
     createBooking,
     getMyBookings,
+    cancelBooking,
 };
