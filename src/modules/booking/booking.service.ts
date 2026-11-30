@@ -1,4 +1,5 @@
 import { bookingRepository } from "@/modules/booking/booking.repository.js";
+import AppError from "@/utils/AppError.js";
 
 interface CreateBookingPayload {
   event_id: number;
@@ -10,14 +11,14 @@ const createBooking = async (
   attendeeId: number,
 ) => {
   if (!Number.isInteger(payload.event_id) || payload.event_id <= 0) {
-    throw new Error("Invalid event ID");
+    throw new AppError("Invalid event ID", 400);
   }
 
   if (
     !Number.isInteger(payload.tickets_booked) ||
     payload.tickets_booked <= 0
   ) {
-    throw new Error("Tickets must be greater than zero");
+    throw new AppError("Invalid ticket quantity", 400);
   }
 
   return bookingRepository.createBooking({
@@ -33,7 +34,7 @@ const getMyBookings = async (attendeeId: number) => {
 //cancle booking
 const cancelBooking = async (id: number, attendeeId: number) => {
   if (!Number.isInteger(id) || id <= 0) {
-    throw new Error("Invalid booking ID");
+    throw new AppError("Invalid booking ID", 400);
   }
 
   return bookingRepository.cancelBooking(id, attendeeId);

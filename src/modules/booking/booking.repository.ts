@@ -1,4 +1,5 @@
 import pool from "@/config/db.js";
+import AppError from "@/utils/AppError.js";
 
 interface CreateBookingPayload {
   event_id: number;
@@ -6,7 +7,7 @@ interface CreateBookingPayload {
   tickets_booked: number;
 }
 
-//create booking
+// Create Booking
 const createBooking = async (payload: CreateBookingPayload) => {
   const client = await pool.connect();
 
@@ -21,23 +22,23 @@ const createBooking = async (payload: CreateBookingPayload) => {
     const event = eventResult.rows[0];
 
     if (!event) {
-      throw new Error("Event not found");
+      throw new AppError("Event not found", 404);
     }
 
     if (event.organizer_id === payload.attendee_id) {
-      throw new Error("Organizers cannot book their own events");
+      throw new AppError("Organizers cannot book their own events", 403);
     }
 
     if (new Date(event.date) <= new Date()) {
-      throw new Error("Cannot book a past event");
+      throw new AppError("Cannot book a past event", 400);
     }
 
     if (payload.tickets_booked <= 0) {
-      throw new Error("Tickets must be greater than zero");
+      throw new AppError("Tickets must be greater than zero", 400);
     }
 
     if (event.available_seats < payload.tickets_booked) {
-      throw new Error("Not enough available seats");
+      throw new AppError("Not enough available seats", 400);
     }
 
     const totalPrice = Number(event.price) * payload.tickets_booked;
@@ -79,7 +80,7 @@ const createBooking = async (payload: CreateBookingPayload) => {
   }
 };
 
-///get my booking 
+// Get My Bookings
 const getMyBookings = async (attendeeId: number) => {
   const result = await pool.query(
     `
@@ -102,7 +103,7 @@ const getMyBookings = async (attendeeId: number) => {
   return result.rows;
 };
 
-//cancle booking
+// Cancel Booking
 const cancelBooking = async (id: number, attendeeId: number) => {
   const client = await pool.connect();
 
@@ -121,24 +122,25 @@ const cancelBooking = async (id: number, attendeeId: number) => {
     const booking = bookingResult.rows[0];
 
     if (!booking) {
-      throw new Error("Booking not found");
+      throw new AppError("Booking not found", 404);
     }
 
     if (booking.attendee_id !== attendeeId) {
-      throw new Error("You are not authorized to cancel this booking");
+      throw new AppError("You are not authorized to cancel this booking", 403);
     }
 
     if (booking.status === "cancelled") {
-      throw new Error("Booking already cancelled");
+      throw new AppError("Booking already cancelled", 409);
     }
 
     if (new Date(booking.date) <= new Date()) {
-      throw new Error("Cannot cancel booking for a past event");
+      throw new AppError("Cannot cancel booking for a past event", 400);
     }
 
     await client.query(
       `UPDATE bookings
-       SET status = 'cancelled', updated_at = NOW()
+       SET status = 'cancelled',
+           updated_at = NOW()
        WHERE id = $1`,
       [id],
     );
@@ -163,7 +165,7 @@ const cancelBooking = async (id: number, attendeeId: number) => {
 };
 
 export const bookingRepository = {
-    createBooking,
-    getMyBookings,
-    cancelBooking,
+  createBooking,
+  getMyBookings,
+  cancelBooking,
 };

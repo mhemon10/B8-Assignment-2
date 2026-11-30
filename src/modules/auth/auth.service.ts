@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { authRepository } from "@/modules/auth/auth.repository.js";
+import AppError from "@/utils/AppError.js";
 
 interface SignupPayload {
   name: string;
@@ -14,18 +15,16 @@ interface LoginPayload {
   password: string;
 }
 
+// Signup User
 const signupUser = async (payload: SignupPayload) => {
-  // Check duplicate email
   const existingUser = await authRepository.findUserByEmail(payload.email);
 
   if (existingUser) {
-    throw new Error("Email already exists");
+    throw new AppError("Email already exists", 409);
   }
 
-  // Hash password
   const hashedPassword = await bcrypt.hash(payload.password, 10);
 
-  // Create user
   const user = await authRepository.createUser({
     ...payload,
     password: hashedPassword,
@@ -35,35 +34,31 @@ const signupUser = async (payload: SignupPayload) => {
   return user;
 };
 
+// Login User
 const loginUser = async (payload: LoginPayload) => {
-  // Find user by email
   const user = await authRepository.findUserByEmail(payload.email);
 
   if (!user) {
-    throw new Error("Invalid email or password");
+    throw new AppError("Invalid email or password", 401);
   }
 
-  // Compare password
   const isPasswordMatched = await bcrypt.compare(
     payload.password,
     user.password,
   );
 
   if (!isPasswordMatched) {
-    throw new Error("Invalid email or password");
+    throw new AppError("Invalid email or password", 401);
   }
 
-  // Check JWT secret
   const secret = process.env.JWT_SECRET;
 
   if (!secret) {
-    throw new Error("JWT_SECRET is missing");
+    throw new AppError("JWT_SECRET is missing", 500);
   }
 
-  // Set token expiration
   const expiresIn = process.env.JWT_EXPIRES_IN || "1d";
 
-  // Generate JWT token
   const token = jwt.sign(
     {
       id: user.id,
@@ -75,7 +70,6 @@ const loginUser = async (payload: LoginPayload) => {
     },
   );
 
-  // Return token and user information
   return {
     token,
     user: {
